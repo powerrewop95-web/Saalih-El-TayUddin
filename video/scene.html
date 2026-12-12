@@ -24,6 +24,11 @@
 <script>
 // ---------- helpers ----------
 const W = 1920, H = 1080, DUR = 30.5;
+const V = new URLSearchParams(location.search).has('v');   // vertical 9:16 (Shorts) layout
+const vx = (a, b) => V ? b : a;
+let VCH = [];
+const BGR = V ? 'y="-420" width="1920" height="1920"' : 'width="1920" height="1080"';
+const vmapX = x => x < 960 ? 260 + (x - 300) * 0.6 : 820 + (x - 1620) * 0.6;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const io = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -61,6 +66,7 @@ const DEFS = `<defs>
 <linearGradient id="gEnd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#090a16"/><stop offset="1" stop-color="#1b2c4e"/></linearGradient>
 <linearGradient id="gGoldBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#d49b2a"/></linearGradient>
 <linearGradient id="gBarrel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#173c6b"/><stop offset=".45" stop-color="#2f6fb8"/><stop offset="1" stop-color="#12305a"/></linearGradient>
+<linearGradient id="gTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".7"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
 <radialGradient id="gGlow"><stop offset="0" stop-color="#7ff6ff" stop-opacity=".85"/><stop offset="1" stop-color="#7ff6ff" stop-opacity="0"/></radialGradient>
 <radialGradient id="gGold"><stop offset="0" stop-color="#ffe08a" stop-opacity=".9"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></radialGradient>
 <radialGradient id="gOcean" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#5cc0ff"/><stop offset="1" stop-color="#0f3f86"/></radialGradient>
@@ -93,6 +99,7 @@ function scroll(x, y) {
 }
 
 function man(o) {
+  if (V && !o.keep && !o._v) { VCH.push(() => man({ ...o, _v: 1, x: vmapX(o.x), y: 1890, s: o.s * 1.05 })); return ''; }
   const { x, y, s = 1, f = 1, t, pose = 'down', expr = 'neutral', talk = 0, bisht = false, beard = '#2a1b12', off = 0 } = o;
   const pr = poseRots(pose, t + off);
   const KW = '#f8f8f3', KS = '#d5d5ca';
@@ -142,6 +149,7 @@ function man(o) {
 }
 
 function woman(o) {
+  if (V && !o._v) { VCH.push(() => woman({ ...o, _v: 1, x: vmapX(o.x), y: 1890, s: o.s * 1.05 })); return ''; }
   const { x, y, s = 1, f = 1, t, pose = 'down', expr = 'happy', off = 1.3 } = o;
   const pr = poseRots(pose, t + off);
   const A = '#1d1c28', A2 = '#100f18', G = '#d2a94c';
@@ -175,8 +183,8 @@ function woman(o) {
 // ---------- shared props ----------
 function tag(x, y, text, k, bg = '#ffffff', fg = '#1b1a25', size = 40) {
   if (k <= 0) return '';
-  const w = text.length * size * 0.52 + 70, h = size * 1.7;
-  return `<g transform="translate(${x},${y}) scale(${back(k)})" opacity="${clamp(k * 3)}">
+  const w = text.length * size * 0.52 + 70, h = size * 1.7, fit = V && w > 1020 ? 1020 / w : 1;
+  return `<g transform="translate(${x},${y}) scale(${back(k) * fit})" opacity="${clamp(k * 3)}">
     <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${bg}" stroke="rgba(0,0,0,.15)" stroke-width="3"/>
     <text x="0" y="${size * 0.36}" font-size="${size}" font-weight="800" text-anchor="middle" fill="${fg}" ${FONT}>${text}</text></g>`;
 }
@@ -197,7 +205,7 @@ function chip(x, y, sz, k, t) {
 }
 
 // ---------- scene 1: Dubai night + calendar + globe ----------
-const STARS = (() => { const r = R(7); return Array.from({ length: 130 }, () => [r() * W, r() * 600, r() * 2 + 0.6, r() * 6]); })();
+const STARS = (() => { const r = R(7); return Array.from({ length: 130 }, () => [r() * W, (V ? r() * 1000 - 400 : r() * 600), r() * 2 + 0.6, r() * 6]); })();
 const BLD = (() => { const r = R(11); const a = []; let x = -20; while (x < W + 40) { const w = 60 + r() * 90, h = 150 + r() * 290; a.push({ x, w, h, seed: Math.floor(r() * 1e6) + 1 }); x += w + 6 + r() * 14; } return a; })();
 function skyline(t) {
   let g = '';
@@ -217,7 +225,7 @@ function skyline(t) {
   let ty = 880; const tiers = [[120, 220], [92, 170], [66, 130], [44, 100], [24, 80]];
   for (const [w, h] of tiers) { ty -= h; g += `<rect x="${1320 - w / 2}" y="${ty}" width="${w}" height="${h}" fill="#251f56" stroke="#8f7bff" stroke-width="3"/>`; }
   g += `<path d="M1320,${ty} L1320,${ty - 110}" stroke="#a99bff" stroke-width="6"/><circle cx="1320" cy="${ty - 110}" r="6" fill="#ff5a5a" opacity="${0.5 + 0.5 * Math.sin(t * 6)}"/>`;
-  g += `<rect x="0" y="880" width="${W}" height="200" fill="#1a1535"/><rect x="0" y="876" width="${W}" height="6" fill="#5b4bb5"/>`;
+  g += `<rect x="0" y="880" width="${W}" height="${V ? 700 : 200}" fill="#1a1535"/><rect x="0" y="876" width="${W}" height="6" fill="#5b4bb5"/>`;
   for (let x = 40; x < W; x += 160) g += `<circle cx="${x}" cy="900" r="5" fill="#ffd27a"/>`;
   return g;
 }
@@ -251,9 +259,9 @@ function globeInner(t) {
   return g;
 }
 function scene1(t) {
-  let g = `<rect width="${W}" height="${H}" fill="url(#gNight)"/>` + skyline(t);
+  let g = `<rect ${BGR} fill="url(#gNight)"/>` + skyline(t);
   const m = io(P(t, 2.0, 2.7));
-  g += calendar(lerp(960, 230, m), lerp(360, 200, m), lerp(1, 0.5, m), t);
+  g += calendar(lerp(960, vx(230, 560), m), lerp(360, 200, m), lerp(1, 0.5, m), t);
   if (t > 2.2) {
     const k = back(P(t, 2.3, 2.95));
     g += `<g transform="translate(960,440) scale(${k})">${globeInner(t)}</g>`;
@@ -281,19 +289,19 @@ function flag(x, y, t) {
 }
 const CONF = (() => { const r = R(21); const c = ['#d7263d', '#00a651', '#ffcc33', '#4fc3f7', '#ffffff']; return Array.from({ length: 90 }, () => ({ x: r() * W, sp: 180 + r() * 220, d: r() * 1.5, c: c[Math.floor(r() * 5)], rot: r() * 360, sw: r() * 6 })); })();
 function scene2(t) {
-  let g = `<rect width="${W}" height="${H}" fill="url(#gHall)"/>`;
+  let g = `<rect ${BGR} fill="url(#gHall)"/>`;
   for (let i = 0; i < 6; i++) { const x = 160 + i * 320; g += `<path d="M${x - 115},880 L${x - 115},330 Q${x},170 ${x + 115},330 L${x + 115},880 Z" fill="#e8cf98" stroke="#cfae6a" stroke-width="6"/>`; }
-  g += `<rect x="0" y="860" width="${W}" height="220" fill="#b98b4e"/><path d="M840,860 L1080,860 L1300,1080 L620,1080 Z" fill="#a3202e"/>`;
+  g += `<rect x="0" y="860" width="${W}" height="${V ? 700 : 220}" fill="#b98b4e"/><path d="M840,860 L1080,860 L1300,1080 L620,1080 Z" fill="#a3202e"/>`;
   g += `<g transform="translate(960,120)"><path d="M-60,0 L60,0 L40,40 L-40,40 Z" fill="#d6a94a"/>${[...Array(7)].map((_, i) => `<circle cx="${-60 + i * 20}" cy="55" r="7" fill="#fff3c4" opacity="${0.6 + 0.4 * Math.sin(t * 4 + i)}"/>`).join('')}</g>`;
-  g += flag(250, 260, t) + `<g transform="translate(1670,0) scale(-1,1)">${flag(0, 260, t + 0.5)}</g>`;
+  g += flag(vx(250, 440), 260, t) + `<g transform="translate(${vx(1670, 1480)},0) scale(-1,1)">${flag(0, 260, t + 0.5)}</g>`;
   const rk = P(t, 6.2, 6.85);
   const ry = lerp(-160, 200, back(rk));
-  g += `<g transform="translate(960,${ry})"><path d="M-560,-58 L560,-58 L520,0 L560,58 L-560,58 L-520,0 Z" fill="url(#gGoldBar)" stroke="#a87412" stroke-width="5"/>
+  g += `<g transform="translate(960,${ry}) scale(${V ? 0.86 : 1})"><path d="M-560,-58 L560,-58 L520,0 L560,58 L-560,58 L-520,0 Z" fill="url(#gGoldBar)" stroke="#a87412" stroke-width="5"/>
         <text x="0" y="20" font-size="56" font-weight="900" text-anchor="middle" fill="#3a2508" ${FONT}>أول وزير للذكاء الاصطناعي في التاريخ</text></g>`;
   g += tag(960, 330, '2017', P(t, 6.9, 7.3), '#d7263d', '#fff', 46);
   if (t > 6.6) for (const c of CONF) { const tt = t - 6.6 - c.d; if (tt < 0) continue; const yy = -30 + tt * c.sp; if (yy > 1100) continue;
     g += `<rect x="${c.x + Math.sin(tt * 3 + c.sw) * 30}" y="${yy}" width="14" height="22" fill="${c.c}" transform="rotate(${c.rot + tt * 200},${c.x},${yy})"/>`; }
-  g += man({ x: 960, y: 900, s: 1.0, t, bisht: true, beard: '#7a7a7a', expr: 'happy', pose: t > 6.55 ? 'hold' : 'down', off: 0.7 });
+  g += man({ x: 960, y: 900, s: 1.0, t, bisht: true, keep: true, beard: '#7a7a7a', expr: 'happy', pose: t > 6.55 ? 'hold' : 'down', off: 0.7 });
   g += man({ x: 380, y: 930, s: 0.9, t, expr: 'happy', pose: 'clap', talk: talkAmt(t) });
   g += woman({ x: 1540, y: 930, s: 0.88, f: -1, t, pose: 'clap' });
   return g;
@@ -316,16 +324,16 @@ const COINS = (() => { const r = R(33); return Array.from({ length: 26 }, () => 
 const BACKB = [[300, 150, 170], [480, 190, 210], [760, 160, 180], [1180, 170, 200], [1520, 200, 220], [1700, 160, 170]];
 function scene3(t) {
   const z = lerp(1, 0.9, io(P(t, 14.5, 15.6)));
-  let g = `<rect width="${W}" height="${H}" fill="url(#gDay)"/><circle cx="1600" cy="190" r="170" fill="url(#gGold)"/><circle cx="1600" cy="190" r="80" fill="#fff3c4"/>`;
+  let g = `<rect ${BGR} fill="url(#gDay)"/><circle cx="1600" cy="190" r="170" fill="url(#gGold)"/><circle cx="1600" cy="190" r="80" fill="#fff3c4"/>`;
   g += `<g transform="translate(960,560) scale(${z}) translate(-960,-560)">`;
-  g += `<path d="M-200,720 Q300,630 640,700 T1360,680 T2200,700 L2200,1300 L-200,1300 Z" fill="#f4cb8a"/>`;
+  g += `<path d="M-200,720 Q300,630 640,700 T1360,680 T2200,700 L2200,1700 L-200,1700 Z" fill="#f4cb8a"/>`;
   BACKB.forEach(([x, w, h], i) => { const e = back(P(t, 14.6 + i * 0.18, 15.3 + i * 0.18)); if (e > 0) g += dataCenter(x, 760 + (1 - e) * (h + 60), w * 0.8, h * 0.8, t, 90 + i); });
   if (t > 15.4) { const k = out(P(t, 15.4, 16.3)); g += `<g opacity="${k * 0.8}"><ellipse cx="960" cy="760" rx="${900 * k}" ry="${460 * k}" fill="url(#gGlow)" opacity=".45"/>
       <path d="M${960 - 860 * k},760 A${860 * k},${440 * k} 0 0 1 ${960 + 860 * k},760" fill="none" stroke="#7ff6ff" stroke-width="5" stroke-dasharray="18 12" stroke-dashoffset="${-t * 80}"/></g>`; }
-  g += `<path d="M-200,780 Q400,730 900,790 T2200,770 L2200,1300 L-200,1300 Z" fill="#ebb468"/>`;
+  g += `<path d="M-200,780 Q400,730 900,790 T2200,770 L2200,1700 L-200,1700 Z" fill="#ebb468"/>`;
   const MAIN = [[620, 300, 260, 9.5], [1000, 360, 320, 9.8], [1380, 280, 240, 10.1]];
   for (const [x, w, h, s] of MAIN) { const e = back(P(t, s, s + 0.9)); g += dataCenter(x, 860 + (1 - e) * (h + 80), w, h, t, Math.round(x)); }
-  g += `<path d="M-200,850 Q450,810 960,860 T2200,840 L2200,1300 L-200,1300 Z" fill="#dc9a4e"/>`;
+  g += `<path d="M-200,850 Q450,810 960,860 T2200,840 L2200,1700 L-200,1700 Z" fill="#dc9a4e"/>`;
   // coins
   for (const c of COINS) { const tt = t - c.t0; if (tt < 0 || tt > 1.1) continue; const yy = -60 + tt * c.sp; if (yy > 560) continue;
     g += `<g transform="translate(${c.x},${yy}) scale(${Math.abs(Math.cos(tt * 6)) * 0.7 + 0.3},1)"><circle r="26" fill="#f5c542" stroke="#c8961e" stroke-width="5"/><text y="11" font-size="32" font-weight="900" text-anchor="middle" fill="#a87412" ${FONT}>$</text></g>`; }
@@ -336,8 +344,8 @@ function scene3(t) {
   g += `</g>`;
   const lf = 1 - P(t, 14.2, 14.5);
   g += tag(960, 120, 'مليارات الدولارات', P(t, 9.9, 10.3) * lf, '#ffcc33', '#3a2508', 46);
-  g += tag(540, 230, 'مراكز بيانات ضخمة', P(t, 11.0, 11.4) * lf, '#22304f', '#fff', 42);
-  g += tag(1420, 230, 'رقائق إلكترونية', P(t, 12.7, 13.1) * lf, '#14202f', '#7ff6ff', 42);
+  g += tag(vx(540, 680), 230, 'مراكز بيانات ضخمة', P(t, 11.0, 11.4) * lf, '#22304f', '#fff', 42);
+  g += tag(vx(1420, 1240), 230, 'رقائق إلكترونية', P(t, 12.7, 13.1) * lf, '#14202f', '#7ff6ff', 42);
   g += tag(960, 130, 'من أكبر مجمّعات الذكاء الاصطناعي خارج أمريكا', P(t, 16.0, 16.5), '#ffffff', '#1b1a25', 46);
   g += man({ x: 180, y: 960, s: 0.82, t, expr: 'happy', pose: t > 10.2 ? 'point' : 'down', talk: talkAmt(t) });
   return g;
@@ -351,9 +359,9 @@ const NODES = (() => { const r = R(42); const a = []; let guard = 0; while (a.le
 const EDGES = (() => { const e = []; NODES.forEach((p, i) => NODES.forEach((q, j) => { if (j > i && Math.hypot(p[0] - q[0], p[1] - q[1]) < 175) e.push([i, j]); })); return e; })();
 const UAELEN = UAE.reduce((s, p, i) => s + Math.hypot(p[0] - UAE[(i + 1) % UAE.length][0], p[1] - UAE[(i + 1) % UAE.length][1]), 0);
 function scene4(t) {
-  let g = `<rect width="${W}" height="${H}" fill="url(#gTech)"/>`;
-  for (let x = 0; x <= W; x += 80) g += `<path d="M${x},0 V${H}" stroke="#1b3a6e" stroke-width="1.5" opacity=".5"/>`;
-  for (let y = 0; y <= H; y += 80) g += `<path d="M0,${y} H${W}" stroke="#1b3a6e" stroke-width="1.5" opacity=".5"/>`;
+  let g = `<rect ${BGR} fill="url(#gTech)"/>`;
+  for (let x = 0; x <= W; x += 80) g += `<path d="M${x},${V ? -420 : 0} V${V ? 1500 : H}" stroke="#1b3a6e" stroke-width="1.5" opacity=".5"/>`;
+  for (let y = V ? -400 : 0; y <= (V ? 1520 : H); y += 80) g += `<path d="M0,${y} H${W}" stroke="#1b3a6e" stroke-width="1.5" opacity=".5"/>`;
   if (t < 20.7) {
     const k = back(P(t, 18.75, 19.2)), fade = 1 - P(t, 20.2, 20.6);
     let tg = `<g opacity="${fade}" transform="translate(960,500) scale(${k * (1 - 0.4 * P(t, 20.2, 20.6))})">`;
@@ -380,9 +388,9 @@ function scene4(t) {
     g += `<g transform="translate(960,160) scale(${back(P(t, 22.3, 22.7)) * pop})"><text x="0" y="45" font-size="140" font-weight="900" text-anchor="middle" fill="#ffd54a" ${FONT} filter="url(#fGlow)">${yr}</text></g>`;
   }
   const mk = P(t, 23.2, 23.7);
-  if (mk > 0) g += `<g transform="translate(1520,330) scale(${back(mk)})"><path d="M-40,-120 L-10,-40 L10,-40 L40,-120 L15,-120 L0,-70 L-15,-120 Z" fill="#d7263d"/>
+  if (mk > 0) g += `<g transform="translate(${vx(1520, 620)},${vx(330, 380)}) scale(${back(mk)})"><path d="M-40,-120 L-10,-40 L10,-40 L40,-120 L15,-120 L0,-70 L-15,-120 Z" fill="#d7263d"/>
       <circle r="62" fill="url(#gGoldBar)" stroke="#a87412" stroke-width="6"/><text y="28" font-size="80" font-weight="900" text-anchor="middle" fill="#3a2508" ${FONT}>1</text></g>` +
-      tag(1520, 440, 'الأولى عالمياً', mk, '#ffcc33', '#3a2508', 40);
+      tag(vx(1520, 620), vx(440, 490), 'الأولى عالمياً', mk, '#ffcc33', '#3a2508', 40);
   g += man({ x: 230, y: 960, s: 0.85, t, expr: 'happy', pose: t > 20.4 ? 'cheer' : 'point', talk: talkAmt(t) });
   g += woman({ x: 1700, y: 960, s: 0.82, f: -1, t, pose: t > 21 ? 'cheer' : 'down' });
   return g;
@@ -391,7 +399,7 @@ function scene4(t) {
 // ---------- scene 5: oil barrel -> AI chip ----------
 const SPARK = (() => { const r = R(77); return Array.from({ length: 40 }, () => ({ a: r() * Math.PI * 2, v: 250 + r() * 400 })); })();
 function scene5(t) {
-  let g = `<rect width="${W}" height="${H}" fill="url(#gEnd)"/>`;
+  let g = `<rect ${BGR} fill="url(#gEnd)"/>`;
   const sb = 1 - P(t, 26.4, 26.8), sc = P(t, 26.75, 27.2);
   const bk = back(P(t, 25.1, 25.6));
   if (sb > 0) g += `<g transform="translate(960,500) scale(${bk * sb},${bk})">
@@ -405,7 +413,7 @@ function scene5(t) {
   if (t > 26.7 && t < 27.8) for (const s of SPARK) { const tt = t - 26.7; const rr = s.v * tt; g += `<circle cx="${960 + Math.cos(s.a) * rr}" cy="${500 + Math.sin(s.a) * rr}" r="6" fill="#7ff6ff" opacity="${1 - tt / 1.1}"/>`; }
   if (sc > 0) g += `<g transform="translate(960,500) scale(${back(sc)},1)">${chip(0, 0, 300, 1, t)}</g>` + tag(960, 760, 'الذكاء الاصطناعي', P(t, 26.9, 27.3), '#14202f', '#7ff6ff', 44);
   const qk = P(t, 27.9, 28.3);
-  if (qk > 0) g += `<g transform="translate(1340,480) scale(${back(qk)}) rotate(${Math.sin(t * 3) * 6})"><text y="100" font-size="300" font-weight="900" text-anchor="middle" fill="#ffd54a" ${FONT} filter="url(#fGlow)">؟</text></g>`;
+  if (qk > 0) g += `<g transform="translate(${vx(1340, 1300)},480) scale(${back(qk) * (V ? 0.8 : 1)}) rotate(${Math.sin(t * 3) * 6})"><text y="100" font-size="300" font-weight="900" text-anchor="middle" fill="#ffd54a" ${FONT} filter="url(#fGlow)">؟</text></g>`;
   if (qk > 0) g += `<g transform="translate(960,170) scale(${back(qk)})"><text y="30" font-size="92" font-weight="900" text-anchor="middle" fill="#fff" ${FONT}>النفط الجديد؟</text></g>`;
   g += man({ x: 250, y: 960, s: 0.85, t, expr: 'neutral', pose: t > 27.5 ? 'think' : 'down', talk: talkAmt(t) });
   g += woman({ x: 1680, y: 960, s: 0.82, f: -1, t, expr: t > 26.8 ? 'surprised' : 'happy', pose: t > 28 ? 'think' : 'down' });
@@ -419,14 +427,27 @@ function scene5(t) {
 // ---------- timeline ----------
 const SCENES = [[scene1, 0, 6.1], [scene2, 5.8, 9.3], [scene3, 9.0, 18.85], [scene4, 18.55, 25.2], [scene5, 24.9, DUR]];
 const svg = document.getElementById('svg'), sub = document.getElementById('sub');
+if (V) {
+  const st = document.getElementById('stage'); st.style.width = '1080px'; st.style.height = '1920px';
+  svg.setAttribute('width', 1080); svg.setAttribute('height', 1920); svg.setAttribute('viewBox', '0 0 1080 1920');
+  Object.assign(sub.style, { left: '50px', right: '50px', bottom: '485px' });
+  document.head.insertAdjacentHTML('beforeend', '<style>#sub span{font-size:50px}</style>');
+}
 function render(t) {
   let o = DEFS;
   for (const [fn, a, b] of SCENES) {
     if (t < a || t > b) continue;
     const fi = a === 0 ? 1 : P(t, a, a + 0.3), z = 1 + 0.035 * P(t, a, b);
-    o += `<g opacity="${fi}" transform="translate(960,540) scale(${z}) translate(-960,-540)">${fn(t)}</g>`;
+    VCH = [];
+    const inner = `<g transform="translate(960,540) scale(${z}) translate(-960,-540)">${fn(t)}</g>`;
+    o += V ? `<g opacity="${fi}"><g transform="translate(-420,380)">${inner}</g>${VCH.map(f => f()).join('')}</g>`
+           : `<g opacity="${fi}">${inner}</g>`;
   }
-  o += `<rect width="${W}" height="${H}" fill="url(#gVig)" pointer-events="none"/>`;
+  if (V) o += `<rect width="1080" height="420" fill="url(#gTop)"/>
+    <text x="540" y="175" font-size="64" font-weight="900" text-anchor="middle" fill="#fff" ${FONT}>الإمارات والذكاء الاصطناعي</text>
+    <rect x="390" y="208" width="300" height="8" rx="4" fill="#ffcc33"/>
+    <text x="540" y="290" font-size="52" font-weight="800" text-anchor="middle" fill="#ffd54a" ${FONT}>هل هو النفط الجديد؟</text>`;
+  o += `<rect width="${V ? 1080 : W}" height="${V ? 1920 : H}" fill="url(#gVig)" pointer-events="none"/>`;
   svg.innerHTML = o;
   const s = SUBS.find(([a, b]) => t >= a && t < b);
   sub.innerHTML = s ? `<span>${s[2]}</span>` : '';
